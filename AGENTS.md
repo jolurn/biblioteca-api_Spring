@@ -2,7 +2,7 @@
 
 ## Contexto del proyecto
 - API REST en Java 21 y Spring Boot 4.1.x con Maven, Spring Data JPA, Flyway y MySQL.
-- Dominio: biblioteca con `Autor` (1:N con `Libro`) y `Libro` (N:1 hacia `Autor`).
+- Dominio: biblioteca con `Autor` y `Libro`.
 - Base de datos gestionada con migraciones Flyway (`src/main/resources/db/migration`) y `ddl-auto: validate`.
 
 ## Arquitectura y convenciones
@@ -10,7 +10,7 @@
 - El controlador no accede directamente al repositorio ni contiene lógica de negocio.
 - Usar `record` para DTOs de entrada y salida; nunca exponer entidades JPA en los endpoints.
 - En entidades JPA: usar `@Getter`, `@Setter` y `@NoArgsConstructor` de Lombok; **nunca** usar `@Data`.
-- Relaciones JPA en `FetchType.LAZY` y con `@JoinColumn` en el lado dueño.
+- Relaciones JPA: `@ManyToOne` de `Libro` hacia `Autor` con `FetchType.LAZY` y `@JoinColumn` en el lado dueño.
 - Paginación y ordenamiento con `Pageable` y DTOs en las respuestas de listas.
 
 ## Flujo de trabajo con IA
