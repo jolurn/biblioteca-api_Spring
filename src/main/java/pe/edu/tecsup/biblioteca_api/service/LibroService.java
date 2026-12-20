@@ -2,6 +2,8 @@ package pe.edu.tecsup.biblioteca_api.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,5 +52,24 @@ public class LibroService {
                 libro.getPrecio(),
                 libro.getAutor().getNombre()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public LibroResponse obtenerPorId(Long id) {
+        Libro libro = libroRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Libro con id " + id + " no encontrado"
+                ));
+        return toResponse(libro);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<LibroResponse> listar(String titulo, Pageable pageable) {
+        Page<Libro> pagina = (titulo != null && !titulo.isBlank())
+                ? libroRepository.findByTituloContainingIgnoreCase(titulo.trim(), pageable)
+                : libroRepository.findAll(pageable);
+
+        return pagina.map(this::toResponse);
     }
 }
