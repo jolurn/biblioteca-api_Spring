@@ -5,7 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
+import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -131,5 +131,75 @@ public class PrestamoServiceTest {
 
         assertThat(libro.getCopiasDisponibles()).isEqualTo(2);
         verify(prestamoRepository, never()).save(any());
+    }
+
+    @Test
+    void devolver_marcaDevueltoAsignaFechaYSumaCopia() {
+        Libro libro = new Libro();
+        libro.setId(1L);
+        libro.setTitulo("Cien años de soledad");
+        libro.setCopiasDisponibles(1);
+
+        Lector lector = new Lector();
+        lector.setId(1L);
+        lector.setNombre("Carla Mendoza");
+
+        Prestamo prestamo = new Prestamo();
+        prestamo.setId(10L);
+        prestamo.setLibro(libro);
+        prestamo.setLector(lector);
+        prestamo.setFechaPrestamo(LocalDate.now().minusDays(3));
+        prestamo.setEstado(EstadoPrestamo.ACTIVO);
+
+        when(prestamoRepository.findById(10L)).thenReturn(Optional.of(prestamo));
+        when(prestamoRepository.save(any(Prestamo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PrestamoResponse response = prestamoService.devolver(10L);
+
+        assertThat(response.estado()).isEqualTo(EstadoPrestamo.DEVUELTO);
+        assertThat(response.fechaDevolucion()).isEqualTo(LocalDate.now());
+        assertThat(response.copiasDisponibles()).isEqualTo(2);
+        assertThat(libro.getCopiasDisponibles()).isEqualTo(2);
+    }
+
+    @Test
+    void devolver_lanza404SiPrestamoNoExiste() {
+        when(prestamoRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> prestamoService.devolver(999L))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void devolver_lanza409SiYaFueDevuelto() {
+        Libro libro = new Libro();
+        libro.setId(1L);
+        libro.setCopiasDisponibles(2);
+
+        Lector lector = new Lector();
+        lector.setId(1L);
+
+        Prestamo prestamo = new Prestamo();
+        prestamo.setId(10L);
+        prestamo.setLibro(libro);
+        prestamo.setLector(lector);
+        prestamo.setEstado(EstadoPrestamo.DEVUELTO);
+        prestamo.setFechaDevolucion(LocalDate.now().minusDays(1));
+
+        when(prestamoRepository.findById(10L)).thenReturn(Optional.of(prestamo));
+
+        assertThatThrownBy(() -> prestamoService.devolver(10L))
+                .isInstanceOf(ReglaNegocioException.class);
+
+        assertThat(libro.getCopiasDisponibles()).isEqualTo(2);
+        verify(prestamoRepository, never()).save(any());
+    }
+
+    @Test
+    void listarPorLector_lanza404SiLectorNoExiste() {
+        when(lectorRepository.existsById(999L)).thenReturn(false);
+
+        assertThatThrownBy(() -> prestamoService.listarPorLector(999L, null, Pageable.unpaged()))
+                .isInstanceOf(RecursoNoEncontradoException.class);
     }
 }

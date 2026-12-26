@@ -1,6 +1,8 @@
 package pe.edu.tecsup.biblioteca_api.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.tecsup.biblioteca_api.dto.PrestamoRequest;
@@ -71,5 +73,38 @@ public class PrestamoService {
                 prestamo.getEstado(),
                 libro.getCopiasDisponibles()
         );
+    }
+
+    @Transactional
+    public PrestamoResponse devolver(Long prestamoId) {
+        Prestamo prestamo = prestamoRepository.findById(prestamoId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Préstamo " + prestamoId + " no encontrado"));
+
+        if (prestamo.getEstado() == EstadoPrestamo.DEVUELTO) {
+            throw new ReglaNegocioException("El préstamo " + prestamoId + " ya fue devuelto");
+        }
+
+        prestamo.setEstado(EstadoPrestamo.DEVUELTO);
+        prestamo.setFechaDevolucion(LocalDate.now());
+
+        Libro libro = prestamo.getLibro();
+        int copiasActuales = libro.getCopiasDisponibles() == null ? 0 : libro.getCopiasDisponibles();
+        libro.setCopiasDisponibles(copiasActuales + 1);
+
+        Prestamo actualizado = prestamoRepository.save(prestamo);
+        return toResponse(actualizado);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PrestamoResponse> listarPorLector(Long lectorId, EstadoPrestamo estado, Pageable pageable) {
+        if (!lectorRepository.existsById(lectorId)) {
+            throw new RecursoNoEncontradoException("Lector " + lectorId + " no encontrado");
+        }
+
+        Page<Prestamo> pagina = (estado == null)
+                ? prestamoRepository.findByLectorId(lectorId, pageable)
+                : prestamoRepository.findByLectorIdAndEstado(lectorId, estado, pageable);
+
+        return pagina.map(this::toResponse);
     }
 }
