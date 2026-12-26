@@ -29,6 +29,9 @@ public class Libro {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal precio;
 
+    @Column(name = "copias_disponibles", nullable = false)
+    private Integer copiasDisponibles;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "autor_id", nullable = false)
     private Autor autor;
